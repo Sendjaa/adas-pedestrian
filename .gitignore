@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+
+# Jupyter / tools
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Dataset (unduh / siapkan terpisah)
+data/
+
+# Bobot model & hasil ekspor ONNX
+*.pth
+*.pt
+*.onnx
+
+# Output demo video
+results/*.mp4
+results/*.avi
+results/*.mov

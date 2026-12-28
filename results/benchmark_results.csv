@@ -1,0 +1,3 @@
+Model,Provider,Size_MB,Latency_ms,FPS,Max_Score,mAP_50_pct
+ONNX-FP32 (Baseline),CPU,8.57,22.38,44.69,0.9406,19.98
+ONNX-INT8 (Quantized),CPU,4.1,118.66,8.43,0.9564,1.08
