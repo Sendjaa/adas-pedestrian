@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deteksi Pejalan Kaki | ADAS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #ecf6fa;
+      background: #0c151f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1480px; margin: 0 auto; padding: clamp(16px, 3vw, 42px); }
+    header, .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    h1 { font-size: clamp(24px, 3vw, 40px); margin: 3px 0 0; letter-spacing: -.04em; }
+    .context { color: #9bb4c7; margin: 0; font-size: .9rem; }
+    button { font: inherit; cursor: pointer; color: inherit; background: #1a3042; border: 1px solid #456078; border-radius: 8px; padding: 9px 15px; }
+    button:hover { background: #234358; }
+    button:focus-visible { outline: 2px solid #77e8c1; outline-offset: 3px; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .31fr); gap: 18px; margin-top: 24px; align-items: start; }
+    .video, aside { background: #132231; border: 1px solid #2b4154; border-radius: 12px; overflow: hidden; }
+    .toolbar { padding: 12px 16px; min-height: 55px; }
+    .status { font-weight: 700; color: #a9c0d0; }
+    .status[data-state="active"] { color: #77e8c1; }
+    .status[data-state="signal_lost"], .status[data-state="error"] { color: #ffba83; }
+    .screen { aspect-ratio: 16 / 9; background: #080f17; display: grid; place-items: center; position: relative; }
+    .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .screen p { margin: 0; padding: 20px; color: #b4c9d7; text-align: center; }
+    aside { padding: 19px; }
+    dl { margin: 0; display: grid; gap: 17px; }
+    dl div + div { border-top: 1px solid #2b4154; padding-top: 14px; }
+    dt { color: #a9bfcc; font-size: .88rem; }
+    dd { margin: 5px 0 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    dd[data-risk="2"] { color: #ffd08c; }
+    dd[data-risk="3"] { color: #ff9d9d; }
+    main:fullscreen { display: flex; flex-direction: column; max-width: none; background: #0c151f; }
+    main:fullscreen .grid { flex: 1; min-height: 0; }
+    main:fullscreen .video { align-self: stretch; display: flex; flex-direction: column; }
+    main:fullscreen .screen { flex: 1; aspect-ratio: auto; }
+    [hidden] { display: none !important; }
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+      dl { grid-template-columns: 1fr 1fr; }
+      dl div + div { border-top: 0; padding-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main id="dashboard">
+    <header>
+      <div>
+        <p class="context">Advanced Driver Assistance System</p>
+        <h1>Deteksi Pejalan Kaki</h1>
+      </div>
+    </header>
+    <div class="grid">
+      <section class="video" aria-label="Video deteksi">
+        <div class="toolbar">
+          <span id="source-status" class="status" role="status">Menghubungkan</span>
+          <div>
+            <button type="button" id="replay" hidden>Putar ulang</button>
+            <button type="button" id="fullscreen">Layar penuh</button>
+          </div>
+        </div>
+        <div class="screen">
+          <img id="feed" alt="Video dengan kotak deteksi pejalan kaki" hidden>
+          <p id="video-message">Menunggu frame pertama.</p>
+        </div>
+      </section>
+      <aside aria-label="Hasil deteksi">
+        <dl>
+          <div><dt>Pejalan kaki terdeteksi</dt><dd id="count">—</dd></div>
+          <div><dt>Simulasi risiko</dt><dd id="risk">—</dd></div>
+          <div><dt>Latensi inferensi</dt><dd id="latency">—</dd></div>
+          <div><dt>FPS inferensi</dt><dd id="fps">—</dd></div>
+        </dl>
+      </aside>
+    </div>
+  </main>
+  <script>
+    const feed = document.getElementById("feed");
+    const sourceStatus = document.getElementById("source-status");
+    const message = document.getElementById("video-message");
+    const replayButton = document.getElementById("replay");
+    const fullscreenButton = document.getElementById("fullscreen");
+    const dashboard = document.getElementById("dashboard");
+    const count = document.getElementById("count");
+    const risk = document.getElementById("risk");
+    const latency = document.getElementById("latency");
+    const fps = document.getElementById("fps");
+
+    function showState(status) {
+      const { state, mode } = status;
+      const active = state === "active";
+      const labels = {
+        connecting: "Menghubungkan",
+        signal_lost: "SIGNAL LOST",
+        ended: "Replay selesai",
+        error: "Sumber video bermasalah",
+        offline: "Dashboard terputus",
+      };
+      const messages = {
+        connecting: "Menunggu frame pertama.",
+        signal_lost: "Cek sambungan kamera. Aplikasi akan mencoba membuka kamera kembali.",
+        ended: "Tekan Putar ulang untuk memulai dari awal.",
+        error: mode === "replay" ? "Video gagal dibaca. Cek file MP4, lalu coba putar ulang."
+          : "Pemrosesan video gagal. Cek pesan di terminal.",
+        offline: "Menunggu server Flask kembali terhubung.",
+      };
+      sourceStatus.textContent = active ? (mode === "live" ? "LIVE — KAMERA" : "REPLAY") : labels[state];
+      sourceStatus.dataset.state = state;
+      replayButton.hidden = mode !== "replay" || !["ended", "error"].includes(state);
+      feed.hidden = !active;
+      message.hidden = active;
+      if (active && !feed.hasAttribute("src")) {
+        feed.src = "/video_feed";
+      } else if (!active) {
+        feed.removeAttribute("src");
+        message.textContent = messages[state];
+      }
+      count.textContent = active ? (status.count || "Tidak ada deteksi") : "—";
+      const riskLabels = {
+        1: "Di luar zona peringatan",
+        2: "Perhatian",
+        3: "Pejalan kaki terdeteksi di zona peringatan",
+      };
+      risk.textContent = active ? (riskLabels[status.risk] || "Tidak ada deteksi") : "—";
+      risk.dataset.risk = active ? status.risk : 0;
+      latency.textContent = active ? `${status.latency_ms.toFixed(1)} ms` : "—";
+      fps.textContent = active ? status.inference_fps.toFixed(1) : "—";
+    }
+
+    async function pollStatus() {
+      try {
+        const response = await fetch("/status", { signal: AbortSignal.timeout(2500) });
+        if (!response.ok) throw new Error("Status tidak tersedia");
+        showState(await response.json());
+      } catch {
+        showState({ state: "offline" });
+      } finally {
+        setTimeout(pollStatus, 500);
+      }
+    }
+
+    feed.addEventListener("error", () => feed.removeAttribute("src"));
+    replayButton.addEventListener("click", async () => {
+      replayButton.disabled = true;
+      try {
+        const response = await fetch("/replay", { method: "POST", signal: AbortSignal.timeout(2500) });
+        if (!response.ok) throw new Error("Replay tidak tersedia");
+        showState(await response.json());
+      } catch {
+        message.textContent = "Putar ulang gagal. Coba lagi.";
+      } finally {
+        replayButton.disabled = false;
+      }
+    });
+    fullscreenButton.hidden = !document.fullscreenEnabled;
+    fullscreenButton.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await dashboard.requestFullscreen();
+      } catch {
+        fullscreenButton.hidden = true;
+      }
+    });
+    document.addEventListener("fullscreenchange", () => {
+      fullscreenButton.textContent = document.fullscreenElement ? "Keluar layar penuh" : "Layar penuh";
+    });
+    pollStatus();
+  </script>
+</body>
+</html>
