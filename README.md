@@ -172,6 +172,38 @@ Untuk setiap deteksi, rasio tinggi bounding box terhadap tinggi frame (`height_r
 
 Filter false positive: rasio aspek tinggi/lebar 1.25–3.8, `height_ratio` 0.07–0.85, dan posisi bawah box minimal 40% tinggi frame.
 
+## 6. Dashboard Flask untuk demo live
+
+Gunakan webcam laptop, webcam USB, atau dashcam yang terbaca di Windows sebagai
+kamera. Untuk demo dalam ruangan, arahkan kamera ke area peserta berjalan.
+Windows Camera dapat dipakai untuk mengecek sumber gambar. Tutup aplikasi
+tersebut sebelum menjalankan dashboard agar perangkat tersedia.
+
+Pasang dependensi dashboard pada Python 3.11, lalu jalankan dari folder proyek.
+Ganti lokasi model dan indeks kamera sesuai perangkat yang akan dipakai.
+
+```powershell
+py -3.11 -m pip install Flask opencv-python numpy onnxruntime
+py -3.11 scripts/realtime_adas_web.py --model "C:\lokasi\model_fp32.onnx" --source 0
+```
+
+Buka **http://127.0.0.1:5000** pada laptop dan pilih **Layar penuh** saat
+menampilkan video di proyektor. Jika sumber yang tampil adalah kamera bawaan
+laptop, coba indeks kamera USB lain, misalnya `--source 1`. Jika port 5000
+sedang digunakan, pilih port lain lewat `--port`.
+
+Untuk cadangan, hentikan sesi kamera dengan Ctrl+C dan jalankan kembali
+dashboard dengan file MP4. Browser menampilkan **REPLAY** dan menyediakan
+tombol **Putar ulang** setelah rekaman selesai.
+
+```powershell
+py -3.11 scripts/realtime_adas_web.py --model "C:\lokasi\model_fp32.onnx" --source "data\videos\dashcam.mp4"
+```
+
+Saat kamera terputus, dashboard menampilkan **SIGNAL LOST** dan mencoba
+menyambung kembali. Simulasi risiko memakai posisi dan ukuran kotak deteksi.
+Angka latensi dan FPS di panel diukur dari inferensi model.
+
 ## Catatan
 
 - Folder `data/`, bobot model (`*.pth`, `*.onnx`), dan video output diabaikan oleh git.
